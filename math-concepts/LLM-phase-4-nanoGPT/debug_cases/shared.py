@@ -75,32 +75,47 @@ class FeedForward(nn.Module):
 
 class TransformerBlock(nn.Module):
     def __init__(self, d_model, n_heads, max_seq_len,
-                 attn_cls=MultiHeadCausalSelfAttention):
+                 attn_cls=MultiHeadCausalSelfAttention,
+                 use_residual=True, use_layernorm=True, post_norm=False):
         super().__init__()
-        self.ln1 = nn.LayerNorm(d_model)
-        self.ln2 = nn.LayerNorm(d_model)
+        self.use_residual = use_residual      # False → 11号bug: 去掉残差连接
+        self.post_norm = post_norm            # True → 13号案例: 原始 Transformer 的 Post-Norm 排法
+        # use_layernorm=False → 12号bug: LayerNorm 换成"什么都不做"
+        self.ln1 = nn.LayerNorm(d_model) if use_layernorm else nn.Identity()
+        self.ln2 = nn.LayerNorm(d_model) if use_layernorm else nn.Identity()
         self.attn = attn_cls(d_model, n_heads, max_seq_len)
         self.ffn = FeedForward(d_model)
 
     def forward(self, x):
-        x = x + self.attn(self.ln1(x))
+        if not self.use_residual:             # 🐞 11号bug: 没有 "x +"
+            x = self.attn(self.ln1(x))
+            x = self.ffn(self.ln2(x))
+            return x
+        if self.post_norm:                    # Post-Norm: 先加回残差, 再归一化
+            x = self.ln1(x + self.attn(x))
+            x = self.ln2(x + self.ffn(x))
+            return x
+        x = x + self.attn(self.ln1(x))        # Pre-Norm(默认, GPT-2 之后的主流): 先归一化, 再进子层
         x = x + self.ffn(self.ln2(x))
         return x
 
 
 class MiniGPT(nn.Module):
     def __init__(self, vocab_size, d_model, n_layers, n_heads, max_seq_len,
-                 attn_cls=MultiHeadCausalSelfAttention, use_pos_emb=True):
+                 attn_cls=MultiHeadCausalSelfAttention, use_pos_emb=True,
+                 use_residual=True, use_layernorm=True, post_norm=False):
         super().__init__()
         self.max_seq_len = max_seq_len
         self.use_pos_emb = use_pos_emb        # False → 10号bug: 不加位置编码
         self.tok_emb = nn.Embedding(vocab_size, d_model)
         self.pos_emb = nn.Embedding(max_seq_len, d_model)
         self.blocks = nn.ModuleList([
-            TransformerBlock(d_model, n_heads, max_seq_len, attn_cls=attn_cls)
+            TransformerBlock(d_model, n_heads, max_seq_len, attn_cls=attn_cls,
+                             use_residual=use_residual, use_layernorm=use_layernorm,
+                             post_norm=post_norm)
             for _ in range(n_layers)
         ])
-        self.ln_f = nn.LayerNorm(d_model)
+        self.ln_f = nn.LayerNorm(d_model) if use_layernorm else nn.Identity()
         self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
 
     def forward(self, idx):
@@ -161,8 +176,8 @@ def set_seed(seed=SEED):
     torch.manual_seed(seed)
 
 
-def build_model(vocab_size, attn_cls=MultiHeadCausalSelfAttention, **kwargs):
-    return MiniGPT(vocab_size, D_MODEL, N_LAYERS, N_HEADS, MAX_SEQ_LEN,
+def build_model(vocab_size, attn_cls=MultiHeadCausalSelfAttention, n_layers=N_LAYERS, **kwargs):
+    return MiniGPT(vocab_size, D_MODEL, n_layers, N_HEADS, MAX_SEQ_LEN,
                    attn_cls=attn_cls, **kwargs)
 
 
@@ -182,18 +197,22 @@ def get_batch(data, batch_size, max_seq_len, shift_targets=True):
 
 
 def train(model, data, *, epochs, lr=LR, batch_size=BATCH_SIZE, max_seq_len=MAX_SEQ_LEN,
-          zero_grad=True, shift_targets=True, do_step=True):
+          zero_grad=True, shift_targets=True, do_step=True, warmup_steps=0):
     """
     正确训练循环。几个"正确行为"做成开关, 让 bug 文件只翻转一个:
       zero_grad=False    → 03号bug: 忘记 optimizer.zero_grad(), 梯度跨步累积
       shift_targets=False→ 02号bug: x/y 不错位
       do_step=False      → 05号bug: 忘记 optimizer.step(), 参数永不更新
       lr=1.0             → 04号bug: 学习率过大
+      warmup_steps=N     → 前 N 步学习率从 0 线性升到 lr(13号案例用; 默认 0 = 没有 warmup)
     返回 losses 列表。
     """
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
     losses = []
-    for _ in range(epochs):
+    for step in range(epochs):
+        if warmup_steps > 0:
+            for group in optimizer.param_groups:
+                group["lr"] = lr * min(1.0, (step + 1) / warmup_steps)
         x, y = get_batch(data, batch_size, max_seq_len, shift_targets=shift_targets)
         logits = model(x)
         loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))

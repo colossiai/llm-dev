@@ -16,7 +16,7 @@
 | 2 | [LLM-phase-2-NeuralNetwork/](LLM-phase-2-NeuralNetwork/) | 神经网络:神经元、激活函数、反向传播(编号 1–7 按顺序读) |
 | 3 | [LLM-pytorch/](LLM-pytorch/) | PyTorch:`nn.Module`、broadcasting、einsum |
 | 4 | [LLM-handwritten/](LLM-handwritten/) | 手写系列 1–21:从线性回归一路写到 LoRA、量化、评估(主线) |
-| 5 | [LLM-phase-4-nanoGPT/](LLM-phase-4-nanoGPT/) | 实战:读 nanoGPT,[10 个故意写错的调试案例](LLM-phase-4-nanoGPT/debug_cases/README.md) |
+| 5 | [LLM-phase-4-nanoGPT/](LLM-phase-4-nanoGPT/) | 实战:读 nanoGPT,[13 个故意写错的调试案例](LLM-phase-4-nanoGPT/debug_cases/README.md) |
 
 ---
 

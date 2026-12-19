@@ -43,6 +43,7 @@ uv run --project ../../../exercises python 01_no_causal_mask.py --epochs 2000
 | `05_forgot_optimizer_step.py` | 忘记 `optimizer.step()` | 不报错,但 loss 全程平线(参数从没更新) |
 | `06_lr_too_low.py` | 学习率过小(lr=1e-6) | loss 缓慢但确实在降(和 05 的"纯噪声平线"对比看趋势) |
 | `09_bad_weight_init.py` | 权重初始化过大(std=1.0) | 初始 loss 巨大(~15),训练不稳,收敛差、生成乱码 |
+| `11_no_residual.py` | 去掉残差连接 | 3 层时 loss 差 10 倍,6 层完全学不动;原因不是梯度消失(梯度反而更大),而是各位置的向量被注意力平均成了同一个 |
 
 ### 隐性 bug(玩具任务上现象很弱 —— 反而是最值得体会的一课)
 
@@ -51,6 +52,8 @@ uv run --project ../../../exercises python 01_no_causal_mask.py --epochs 2000
 | `07_softmax_wrong_dim.py` | softmax 沿错误维度(dim=-2) | train loss 照样降甚至更低(陷阱!),但**生成**明显错乱 |
 | `08_forgot_sqrt_scale.py` | 忘记 1/√d 缩放 | head_dim=16 时几乎无差别;head_dim 越大才越致命 |
 | `10_no_positional_embedding.py` | 不加位置编码 | loss/生成几乎不受影响;顺序更关键的真实数据上才会崩 |
+| `12_no_layernorm.py` | 去掉 LayerNorm | 默认配置下几乎无差别;加深到 6 层或学习率调到 1e-2 就爆炸 |
+| `13_no_warmup.py` | 没有 warmup | 无差别(基线本来就没有 warmup);学习率过大时 warmup 只能推迟崩溃 |
 
 > **隐性 bug 的共同教训**:小数据 + 过拟合会**掩盖架构 bug** —— train loss 好看 ≠ 架构对。这类 bug 要在更大 head_dim / 更长更难的数据 / 验证集上才暴露。别用"背绕口令"的实验去否定 √d 缩放、位置编码的必要性。
 
@@ -60,4 +63,4 @@ uv run --project ../../../exercises python 01_no_causal_mask.py --epochs 2000
 
 ## 想继续加案例?
 
-`shared.py` 已把常见"正确行为"做成开关或可替换点:`train()` 的 `zero_grad` / `shift_targets` / `do_step` / `lr`,`build_model()` 的 `attn_cls`(替换注意力实现)/ `use_pos_emb`。照现有模板新建 `11_xxx.py` 即可 —— 大多只需再多一个开关、一个注意力子类,或在 main 里对模型做一处改动(参考 09 的 `blow_up_init`)。
+`shared.py` 已把常见"正确行为"做成开关或可替换点:`train()` 的 `zero_grad` / `shift_targets` / `do_step` / `lr` / `warmup_steps`,`build_model()` 的 `attn_cls`(替换注意力实现)/ `use_pos_emb` / `use_residual` / `use_layernorm` / `post_norm` / `n_layers`。照现有模板新建 `14_xxx.py` 即可 —— 大多只需再多一个开关、一个注意力子类,或在 main 里对模型做一处改动(参考 09 的 `blow_up_init`)。
