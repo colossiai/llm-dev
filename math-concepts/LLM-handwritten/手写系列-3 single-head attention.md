@@ -272,8 +272,8 @@ weights = softmax(scores)
         I   love  AI
 
 I      0.25 0.06 0.69
-love   0.02 0.88 0.10
-AI     0.06 0.16 0.78
+love   0.02 0.91 0.07
+AI     0.06 0.17 0.77
 ```
 
 每行：
