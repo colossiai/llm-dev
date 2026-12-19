@@ -33,8 +33,8 @@ class CausalSelfAttention(nn.Module):
                 v = torch.cat([cache["v"], v], dim=2)
             cache["k"], cache["v"] = k, v
         att = q @ k.transpose(-2, -1) / math.sqrt(k.size(-1))    # (B, h, T_q, T_k)
-        if cache is None:                                    # 用 cache 时只有"过去 + 自己",不需要 mask
-            att = att.masked_fill(self.mask[:T, :T] == 0, float("-inf"))
+        T_k = k.size(2)                                      # 行:这次新来的 T 个位置;列:全部 T_k 个位置
+        att = att.masked_fill(self.mask[T_k - T:T_k, :T_k] == 0, float("-inf"))
         y = F.softmax(att, dim=-1) @ v
         return self.c_proj(y.transpose(1, 2).reshape(B, T, C))
 
@@ -63,6 +63,19 @@ class GPT(nn.Module):
         self.ln_f = nn.LayerNorm(n_embd)
         self.lm_head = nn.Linear(n_embd, vocab_size, bias=False)
         self.lm_head.weight = self.wte.weight                # 权重共享:输出层和 embedding 是同一个矩阵
+        self.apply(self._init_weights)                       # GPT-2 的初始化,见手写系列-11
+        for name, p in self.named_parameters():
+            if name.endswith("c_proj.weight"):               # 写回残差流的投影,再除以 sqrt(2 × 层数)
+                nn.init.normal_(p, mean=0.0, std=0.02 / math.sqrt(2 * n_layer))
+
+    @staticmethod
+    def _init_weights(module):
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
     def forward(self, idx, caches=None, pos_offset=0):
         T = idx.size(1)

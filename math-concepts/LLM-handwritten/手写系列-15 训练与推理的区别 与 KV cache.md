@@ -146,7 +146,7 @@ for _ in range(max_new_tokens):
 | 每步喂给模型的 | 全部 t 个 token | 只有 1 个新 token |
 | 每步算 Q、K、V 的个数 | t 个 | 1 个 |
 | 每步的注意力打分 | t × t | 1 × t |
-| 需要因果 mask 吗 | 需要 | 不需要,cache 里只有过去和自己 |
+| 因果 mask | 完整的 t × t 下三角 | 只取下三角的最后一行。每次只喂 1 个 token 时这一行全是"可见",等于没有遮挡;但一次喂多个 token(比如提示词)时仍然必须遮 |
 
 为什么只存 K 和 V,不存 Q:旧 token 的 Q 是它们自己"提问"用的,那些问题早就问完了,新 token 用不到。
 
@@ -175,8 +175,8 @@ def forward(self, x, cache=None):
         cache["k"], cache["v"] = k, v                # 更新 cache
 
     att = q @ k.transpose(-2, -1) / math.sqrt(k.size(-1))    # (B, h, T_q, T_k)
-    if cache is None:
-        att = att.masked_fill(self.mask[:T, :T] == 0, float("-inf"))
+    T_k = k.size(2)                                  # 行:这次新来的 T 个位置;列:全部 T_k 个位置
+    att = att.masked_fill(self.mask[T_k - T:T_k, :T_k] == 0, float("-inf"))
     y = F.softmax(att, dim=-1) @ v
     return self.c_proj(y.transpose(1, 2).reshape(B, T, C))
 ```
@@ -202,7 +202,14 @@ for _ in range(n):
     logits = model(next_id, caches=caches, pos_offset=idx.size(1) - 1)   # 只喂 1 个 token
 ```
 
-一个容易漏的细节是 `pos_offset`:现在只喂 1 个 token,但它的位置不是 0,而是它在整个序列里的真实位置,位置编码要用对。
+两个容易出错的细节:
+
+| 细节 | 说明 |
+|---|---|
+| `pos_offset` | 现在只喂 1 个 token,但它的位置不是 0,而是它在整个序列里的真实位置,位置编码要用对 |
+| 提示词那一遍也要遮 | 提示词是一次喂进去多个 token 的,它们之间仍然要用因果 mask。如果以为"用了 cache 就不需要 mask"而整个跳过,提示词里靠前的 token 会偷看到后面的,存进 cache 的 K、V 就是错的 |
+
+第二个错我在写这个脚本的第一版时就犯过:结果看起来能跑,但逐位置对比 logits 就发现和朴素做法对不上。修正后两者相差在 10⁻⁶ 量级(浮点舍入误差)。
 
 ---
 
