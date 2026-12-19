@@ -14,7 +14,7 @@ AdamW     + 权重衰减单独做,不混进梯度
 前置:
 
 * [LLM 梯度介绍](../calculus/LLM%20梯度介绍.md)
-* [6-最小反向传播例子](../LLM-phase-3-NeuralNetwork/6-最小反向传播例子.md)(里面的更新公式就是 SGD)
+* [6-最小反向传播例子](../LLM-phase-2-NeuralNetwork/6-最小反向传播例子.md)(里面的更新公式就是 SGD)
 
 实验代码:`code/09_optimizers_from_scratch.py`
 

@@ -7,14 +7,14 @@
 关键修正(已与用户对齐方向):
 - **不注入 05**。05 没有训练循环,大多数训练 bug 的现象是 **loss 曲线抽风 / 生成崩坏**,必须有可训练模型才能"看见"。载体应是 06 那样的可训练 MiniGPT。
 - **不污染 05/06 参考实现**。它们是用户以后反复回看的标准版。
-- 用户指定:**每个 bug 一个文件**,放在 `math-concepts/LLM-phase-5-nanoGPT/debug_cases/`。
+- 用户指定:**每个 bug 一个文件**,放在 `math-concepts/LLM-phase-4-nanoGPT/debug_cases/`。
 
 预期产出:一个自成体系的调试练习目录,每个案例都遵循「先预测、后验证、并排对比正确 vs buggy」的节奏。
 
 ## 目录结构
 
 ```
-math-concepts/LLM-phase-5-nanoGPT/debug_cases/
+math-concepts/LLM-phase-4-nanoGPT/debug_cases/
   README.md                 # 方法说明 + 案例索引 + 运行方式
   shared.py                 # 唯一"正确基线":MiniGPT + 正确训练循环 + generate + 字符级数据
   01_no_causal_mask.py      # 去掉因果 mask
@@ -86,7 +86,7 @@ math-concepts/LLM-phase-5-nanoGPT/debug_cases/
 
 逐个运行,确认现象与上表一致:
 ```
-cd math-concepts/LLM-phase-5-nanoGPT/debug_cases
+cd math-concepts/LLM-phase-4-nanoGPT/debug_cases
 uv run python 01_no_causal_mask.py --epochs 1500      # buggy train loss 明显更低但生成崩
 uv run python 02_targets_not_shifted.py --epochs 1500 # buggy loss 秒到 ~0,生成复读
 uv run python 03_forgot_zero_grad.py --epochs 1500    # buggy 曲线抖/差

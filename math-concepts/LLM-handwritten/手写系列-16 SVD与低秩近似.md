@@ -14,8 +14,8 @@
 
 前置:
 
-* [解释矩阵的秩](../linear-algebra-matrix-rank/解释矩阵的秩.md)
-* [矩阵特征值解释](../linear-algebra-eigenvalue/矩阵特征值解释.md)
+* [解释矩阵的秩](../linear-algebra/解释矩阵的秩.md)
+* [矩阵特征值解释](../linear-algebra/eigenvalue/矩阵特征值解释.md)
 * [矩阵=空间变换几何直觉详解](../linear-algebra/[重要]矩阵=空间变换几何直觉详解.md)
 
 实验代码:`code/16_svd_low_rank.py`
