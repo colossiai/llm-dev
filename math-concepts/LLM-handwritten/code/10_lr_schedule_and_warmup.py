@@ -4,6 +4,7 @@
 2. 手写梯度裁剪
 3. 实验:同一个小 Transformer,学习率 0.01,加不加 warmup 的区别
    (第 3 部分要训练 4 个小模型,CPU 上大约需要 1 分钟)
+4. 扫学习率:warmup 在哪个区间才起决定作用(Post-Norm,3 个种子,约 2 分钟)
 
 运行:
     ./run.sh 10_lr_schedule_and_warmup.py
@@ -104,3 +105,14 @@ if __name__ == "__main__":
                 ls = train(pre_norm, warmup)
             name = "Pre-Norm" if pre_norm else "Post-Norm"
             print(f"{name:<12}{warmup:>8}{ls[0]:>10.3f}{ls[49]:>10.3f}{ls[149]:>10.3f}{sum(ls[-20:]) / 20:>14.3f}", flush=True)
+
+    print("\n--- 4. 扫学习率:Post-Norm,3 个种子,最后 20 步的平均 loss ---")
+    print(f"{'学习率':>8}   {'不加 warmup':<22}{'warmup 100 步':<22}")
+    for lr in (1e-3, 3e-3, 1e-2, 2e-2):
+        row = []
+        for warmup in (0, 100):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                finals = [sum(train(False, warmup, lr=lr, seed=seed)[-20:]) / 20 for seed in (0, 1, 2)]
+            row.append("  ".join(f"{v:.2f}" for v in finals))
+        print(f"{lr:>8}   {row[0]:<24}{row[1]:<24}", flush=True)
