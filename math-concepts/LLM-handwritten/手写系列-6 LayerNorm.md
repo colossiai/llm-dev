@@ -185,7 +185,7 @@ x = torch.randn(2, 3, 8)          # (B, T, C)
 print(torch.allclose(MyLayerNorm(8)(x), nn.LayerNorm(8)(x), atol=1e-6))    # True
 ```
 
-`keepdim=True` 让均值的形状是 `(..., 1)`,才能和 `(..., C)` 广播相减,见 [LLM Broadcasting 解释](LLM%20Broadcasting%20解释.md)。
+`keepdim=True` 让均值的形状是 `(..., 1)`,才能和 `(..., C)` 广播相减,见 [LLM Broadcasting 解释](../LLM-phase-2/LLM%20Broadcasting%20解释.md)。
 
 ---
 
