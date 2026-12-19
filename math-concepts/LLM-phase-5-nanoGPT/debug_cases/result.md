@@ -5,7 +5,7 @@
 运行方式:
 
 ```bash
-cd math-concepts/LLM-phrase-5-nanoGPT/debug_cases
+cd math-concepts/LLM-phase-5-nanoGPT/debug_cases
 uv run --project ../../../exercises python 0X_....py --epochs 800
 ```
 
